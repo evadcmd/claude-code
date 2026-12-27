@@ -9,7 +9,7 @@ on every launch using a dedicated, read-only IAM user, then `execve`s the real
 ```
 docker exec ... claude
   -> /opt/claude-wrap/bin/claude (shell shim)
-  -> bun claude.ts            (reads the secret with the claude-dev profile)
+  -> bun claude.ts             (reads the secret with the claude-dev profile)
   -> execve ~/.local/bin/claude with CLAUDE_CODE_OAUTH_TOKEN set
 ```
 

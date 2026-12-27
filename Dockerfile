@@ -6,7 +6,7 @@ RUN apt-get update && apt-get upgrade -y \
 COPY managed-settings.json /etc/claude-code/managed-settings.json
 WORKDIR /opt/claude-wrap
 COPY package.json package-lock.json claude.ts ./
-RUN bun install --lockfile-only && bun install --production --frozen-lockfile \
+RUN bun install --production --frozen-lockfile \
     && mkdir bin \
     && printf '#!/bin/sh\nexec bun /opt/claude-wrap/claude.ts "$@"\n' > bin/claude \
     && chmod +x bin/claude
