@@ -9,7 +9,7 @@ on every launch using a dedicated, read-only IAM user, then `execve`s the real
 ```
 docker exec ... claude
   -> /opt/claude-wrap/bin/claude (shell shim)
-  -> node claude.ts            (reads the secret with the claude-dev profile)
+  -> bun claude.ts             (reads the secret with the claude-dev profile)
   -> execve ~/.local/bin/claude with CLAUDE_CODE_OAUTH_TOKEN set
 ```
 
@@ -122,71 +122,7 @@ Don't use `aws login`, root, or admin credentials for the container.
 
 ### 5. Build the image
 
-`package.json`:
-
-```json
-{
-  "type": "module",
-  "private": true,
-  "dependencies": {
-    "@aws-sdk/client-secrets-manager": "^3"
-  }
-}
-```
-
-Run `npm install` once to generate `package-lock.json`. Commit both, and ignore `node_modules/`.
-
-`claude.ts` (Node >= 22.18 runs `.ts` directly; `process.execve` needs >= 22.15):
-
-```ts
-import { SecretsManagerClient, GetSecretValueCommand } from "@aws-sdk/client-secrets-manager";
-
-const SECRET_ID = process.env.CLAUDE_TOKEN_SECRET_ID ?? "dev/claude/oauth-token";
-const KEY = "CLAUDE_CODE_OAUTH_TOKEN";
-const REAL_CLAUDE = "/home/node/.local/bin/claude";
-
-// No explicit credentials: the SDK's default chain picks up AWS_PROFILE
-// and the mounted ~/.aws files.
-const client = new SecretsManagerClient({});
-const { SecretString } = await client.send(new GetSecretValueCommand({ SecretId: SECRET_ID }));
-if (!SecretString) throw new Error(`${SECRET_ID} has no SecretString`);
-
-let fields: Record<string, unknown>;
-try {
-  fields = JSON.parse(SecretString);
-} catch {
-  // Don't rethrow JSON.parse's error: its message includes the start of the secret.
-  throw new Error(`${SECRET_ID} is not key/value JSON`);
-}
-const token = fields[KEY];
-if (typeof token !== "string" || token === "") throw new Error(`${SECRET_ID} has no ${KEY}`);
-
-process.execve(REAL_CLAUDE, [REAL_CLAUDE, ...process.argv.slice(2)], {
-  ...process.env,
-  CLAUDE_CODE_OAUTH_TOKEN: token,
-});
-```
-
-`Dockerfile`:
-
-```dockerfile
-FROM node:22-slim
-RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-WORKDIR /opt/claude-wrap
-COPY package.json package-lock.json claude.ts ./
-RUN npm ci --omit=dev \
-    && mkdir bin \
-    && printf '#!/bin/sh\nexec node /opt/claude-wrap/claude.ts "$@"\n' > bin/claude \
-    && chmod +x bin/claude
-USER node
-RUN curl -fsSL https://claude.ai/install.sh | bash
-ENV PATH=/opt/claude-wrap/bin:/home/node/.local/bin:$PATH \
-    CLAUDE_CONFIG_DIR=/home/node/.claude \
-    AWS_REGION=ap-northeast-1
-WORKDIR /workspace
-CMD ["sleep", "infinity"]
-```
+Run `docker compose build`. The Dockerfile uses Bun to import the pinned dependencies from `package-lock.json`, install them, and run `claude.ts`. Claude Code itself is installed using the native installer.
 
 Never put access keys or the token in the Dockerfile or the image.
 
@@ -194,7 +130,7 @@ Never put access keys or the token in the Dockerfile or the image.
 
 ```
 docker run -d --name claude \
-  -v ~/.aws-claude-dev:/home/node/.aws:ro \
+  -v ~/.aws-claude-dev:/home/bun/.aws:ro \
   -e AWS_PROFILE=claude-dev \
   -v "$PWD":/workspace \
   <image>
@@ -207,7 +143,7 @@ services:
   claude:
     image: <image>
     volumes:
-      - ~/.aws-claude-dev:/home/node/.aws:ro
+      - ~/.aws-claude-dev:/home/bun/.aws:ro
       - .:/workspace
     environment:
       AWS_PROFILE: claude-dev
@@ -225,7 +161,7 @@ docker exec -it claude claude -p "say ok"
 
 | Error | Cause |
 | --- | --- |
-| `Could not load credentials from any providers` | Profile not found: check the mount path, `AWS_PROFILE`, and that `node` can read the file (`docker exec claude test -r /home/node/.aws/credentials && echo readable`) |
+| `Could not load credentials from any providers` | Profile not found: check the mount path, `AWS_PROFILE`, and that `bun` can read the file (`docker exec claude test -r /home/bun/.aws/credentials && echo readable`) |
 | `AccessDeniedException` | The ARN or region in the IAM policy doesn't match the secret |
 | `... has no CLAUDE_CODE_OAUTH_TOKEN` | Wrong key name in the secret |
 | `... is not key/value JSON` | The secret was stored as plaintext, not key/value |

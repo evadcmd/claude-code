@@ -2,7 +2,7 @@ import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-sec
 
 const SECRET_ID = process.env.CLAUDE_TOKEN_SECRET_ID ?? "dev/claude/oauth-token";
 const KEY = "CLAUDE_CODE_OAUTH_TOKEN";
-const REAL_CLAUDE = "/home/node/.local/bin/claude";
+const REAL_CLAUDE = "/home/bun/.local/bin/claude";
 
 const client = new SecretsManagerClient({});
 const { SecretString } = await client.send(new GetSecretValueCommand({ SecretId: SECRET_ID }));
