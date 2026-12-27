@@ -7,7 +7,7 @@
     "workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspace,type=bind",
     "workspaceFolder": "/workspace",
     "mounts": [
-        "source=${localEnv:HOME}/.aws-claude-dev,target=/home/node/.aws,type=bind,readonly"
+        "source=${localEnv:HOME}/.aws-claude-dev,target=/home/bun/.aws,type=bind,readonly"
     ],
     "containerEnv": {
         "AWS_PROFILE": "claude-dev"
@@ -16,5 +16,5 @@
         "--network=claude-v6",
         "--add-host=api.anthropic.com=[2607:6bc0::10]"
     ],
-    "remoteUser": "node"
+    "remoteUser": "bun"
 }
